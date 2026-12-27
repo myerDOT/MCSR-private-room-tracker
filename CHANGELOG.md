@@ -1,5 +1,12 @@
 # Release history
 
+## 1.2.0
+
+- Add Statistics and Stats Data to blank trackers. Preserve the existing updated dashboard when setup runs again.
+- Measure Bastion performance from Bastion entry to Fortress entry. Count only ordered pairs of recorded entries, independent of the split toggle.
+- Mark below-threshold heatmap averages yellow and unavailable results with a dash.
+- Rename the broadcast column to VOD and clarify the split percentage and eligible finish labels.
+
 ## 1.1.0
 
 - Install the tracker in a blank Google Sheet from a single script.

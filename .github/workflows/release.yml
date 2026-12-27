@@ -1,0 +1,25 @@
+name: Publish tracker release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check script, tests and release version
+        run: |
+          node --check < Tracker.gs
+          node tests/test.cjs
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./version.json').version")"
+      - name: Publish tagged script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Tracker.gs version.json \
+            --verify-tag --title "MCSR Private Room Tracker $GITHUB_REF_NAME" \
+            --notes "$(node -p "require('./version.json').notes")"

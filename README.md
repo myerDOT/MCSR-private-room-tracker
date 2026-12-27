@@ -5,7 +5,7 @@ Track completed [MCSR Ranked](https://docs.mcsrranked.com/) private room runs in
 ## Install from scratch
 
 1. Create a **blank Google spreadsheet** on a computer. Open **Extensions → Apps Script**.
-2. Open [Tracker.gs for v1.1.0](https://github.com/myerDOT/MCSR-private-room-tracker/blob/v1.1.0/Tracker.gs). Review the file and copy its entire contents into **Code.gs**, replacing the starter function. Save.
+2. Open [Tracker.gs for v1.2.0](https://github.com/myerDOT/MCSR-private-room-tracker/blob/v1.2.0/Tracker.gs). Review the file and copy its entire contents into **Code.gs**, replacing the starter function. Save.
 3. Select **setupTracker**, click **Run** and review Google's authorization prompt. The script needs access to this spreadsheet and external requests. It creates the tabs and buttons automatically.
 4. Reload the sheet. Enter your Minecraft username in **Dashboard C5**. Use the buttons or the **Private Rooms** menu.
 
@@ -38,3 +38,9 @@ node tests/test.cjs
 Tests use synthetic matches and simulated Google services. Verify the menu, authorization, button placement, an actual import and update checks on a disposable Google Sheet before distributing a modified template.
 
 [Release history](CHANGELOG.md) · [Updating and publishing](docs/updating.md)
+
+## Statistics
+
+Bastion performance measures the time from Bastion entry to Fortress entry, grouped by bastion type. Both entries must be present in that order. The Overworld summary and pairing heatmap still measure full completion times. Yellow cells have fewer runs than the minimum in C77. A dash marks missing results. Missing seed classifications count as Custom.
+
+The split table uses only complete routes. **Average eligible finish** is the mean completion of those runs. Each **Share of whole run** divides the average segment by that mean. Checking C58 combines Fortress and Blind and restricts the split sample to Bastion-first routes. Other statistics stay independent of that control.

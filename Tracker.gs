@@ -1,5 +1,5 @@
 /** @OnlyCurrentDoc */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const REPOSITORY = 'myerDOT/MCSR-private-room-tracker';
 const RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/';
 const PROJECT = 'https://github.com/' + REPOSITORY;
@@ -92,6 +92,9 @@ function setupTracker() {
     img.setAltTextTitle(tag).assignScript(actions[k]);
   });
   dash('B11:C11').clearContent();
+  const header = tab('Match History').getRange('J1');
+  if (header.getValue() === 'Twitch broadcast') header.setValue('VOD');
+  installStatistics_();
   // An upgrade must never rewrite the match database or reapply stale dropdowns.
   updateSheet_();
   dash('C7').setValue(
@@ -253,7 +256,13 @@ function render_(rows) {
     timeline = [];
   for (const r of rows.slice().sort((a, b) => b.date - a.date || b.id - a.id)) {
     if (r.state === 'cancelled') continue;
-    const common = [new Date(r.date * 1000), r.name, r.finish / dayMs, r.overworld, r.nether];
+    const common = [
+      new Date(r.date * 1000),
+      r.name,
+      r.finish / dayMs,
+      r.overworld || '-',
+      r.nether || '-',
+    ];
     if (r.state === 'pending') review.push([r.id, r.decision || 'Include', ...common, r.uuid]);
     if (['excluded', 'archived'].includes(r.state))
       excluded.push([r.id, 'Excluded', ...common, r.uuid]);
@@ -262,8 +271,8 @@ function render_(rows) {
     }
     if (r.state !== 'active') continue;
     const t = timings_(r);
-    active.push([r.id, 'Included', ...common, t.route, r.season, r.url, r.uuid]);
-    splits.push([r.id, r.name, ...t.times, r.uuid]);
+    active.push([r.id, 'Included', ...common, t.route, r.season ?? '-', r.url || '-', r.uuid]);
+    splits.push([r.id, r.name, ...t.times.map((x) => (x === '' ? '-' : x)), r.uuid]);
     segments.push(...t.segments);
   }
   const duration = '[mm]:ss.000',
@@ -585,7 +594,7 @@ function columns_() {
       'Nether',
       'Route',
       'Season',
-      'Twitch broadcast',
+      'VOD',
       'Player UUID',
     ],
     Splits: [
@@ -832,4 +841,333 @@ function autoCheck_() {
   } catch (e) {
     console.warn('Optional version check skipped.');
   }
+}
+
+function statisticsModel_() {
+  const data = [
+    [
+      'Key',
+      'Played',
+      'Finish',
+      'Overworld',
+      'Bastion',
+      'Nether',
+      'Bastion entry',
+      'Fortress entry',
+      'Blind travel',
+      'Stronghold',
+      'End entry',
+      'Completion',
+      'Route',
+      'Overworld',
+      'Nether',
+      'Bastion',
+      'Fortress',
+      'Blind',
+      'Stronghold',
+      'End',
+      'Fortress + Blind',
+      'Eligible',
+      'Played',
+      'Minutes',
+      'Bastion duration',
+      'Overworld',
+      'Minutes',
+      'Bastion',
+      'Minutes',
+      'Split',
+      'Minutes',
+      'Share',
+      'Overworld groups',
+      'Bastion groups',
+      'History label',
+      'History minutes',
+    ],
+    [
+      "=ARRAYFORMULA(IF(('Match History'!A2:A<>\"\")*('Match History'!B2:B=\"Included\")*('Match History'!E2:E>0),'Match History'!A2:A&\"|\"&'Match History'!K2:K,\"\"))",
+      '=ARRAYFORMULA(IF(A2:A="","",\'Match History\'!C2:C*1))',
+      '=ARRAYFORMULA(IF(A2:A="","",\'Match History\'!E2:E*1))',
+      '=ARRAYFORMULA(IF(A2:A="","",IF(SUBSTITUTE(TRIM(\'Match History\'!F2:F),"-","")="","Custom",PROPER(SUBSTITUTE(TRIM(\'Match History\'!F2:F),"_"," ")))))',
+      '=ARRAYFORMULA(IF(A2:A="","",IF(SUBSTITUTE(TRIM(\'Match History\'!G2:G),"-","")="","Custom",PROPER(SUBSTITUTE(TRIM(\'Match History\'!G2:G),"_"," ")))))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!C2:C},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!D2:D},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!E2:E},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!F2:F},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!G2:G},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!H2:H},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IFNA(VLOOKUP(A2:A,{Splits!A2:A&"|"&Splits!J2:J,Splits!I2:I},2,FALSE),"")))',
+      '=ARRAYFORMULA(IF(A2:A="","",IF((F2:F>0)*(G2:G>F2:F)*(H2:H>F2:F)*(G2:G<>H2:H)*(I2:I>G2:G)*(I2:I>H2:H)*(J2:J>I2:I)*(K2:K>J2:J)*(L2:L>K2:K)*(ABS(N(L2:L)-C2:C)<0.000000005)*((LEN(F2:F)>0)*ISNONTEXT(F2:F))*((LEN(G2:G)>0)*ISNONTEXT(G2:G))*((LEN(H2:H)>0)*ISNONTEXT(H2:H))*((LEN(I2:I)>0)*ISNONTEXT(I2:I))*((LEN(J2:J)>0)*ISNONTEXT(J2:J))*((LEN(K2:K)>0)*ISNONTEXT(K2:K))*((LEN(L2:L)>0)*ISNONTEXT(L2:L)),IF(G2:G<H2:H,"Bastion first","Fortress first"),"Incomplete")))',
+      '=ARRAYFORMULA(IF(V2:V=1,F2:F,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,IF(G2:G<H2:H,G2:G,H2:H)-F2:F,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,IF(G2:G<H2:H,H2:H,I2:I)-G2:G,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,IF(H2:H<G2:G,G2:G,I2:I)-H2:H,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,J2:J-I2:I,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,K2:K-J2:J,""))',
+      '=ARRAYFORMULA(IF(V2:V=1,L2:L-K2:K,""))',
+      '=ARRAYFORMULA(IF(M2:M="Bastion first",J2:J-H2:H,""))',
+      '=ARRAYFORMULA(IF(A2:A="","",IF(M2:M="Bastion first",1,IF((M2:M="Fortress first")*(Statistics!C58=FALSE),1,0))))',
+      '=IF(COUNT(C2:C)=0,"",SORT(FILTER({B2:B,C2:C*1440},A2:A<>""),1,TRUE))',
+      null,
+      '=ARRAYFORMULA(IF((A2:A<>"")*(G2:G>0)*(H2:H>G2:G)*ISNONTEXT(G2:G)*ISNONTEXT(H2:H),H2:H-G2:G,""))',
+      '=IF(Statistics!B6=0,"",FILTER({Statistics!B25:B36,Statistics!D25:D36*1440},Statistics!B25:B36<>""))',
+      null,
+      '=IF(SUM(Statistics!C42:C53)=0,"",FILTER({Statistics!B42:B53,IF(Statistics!C42:C53>0,Statistics!D42:D53*1440,0)},Statistics!C42:C53>0))',
+      null,
+      '=IF(Statistics!E58=0,"",FILTER({Statistics!B61:B67,Statistics!C61:C67*1440,Statistics!D61:D67},Statistics!B61:B67<>""))',
+      null,
+      null,
+      '=IF(COUNT(C2:C)=0,"",SORT(UNIQUE(FILTER(D2:D,A2:A<>""))))',
+      '=IF(COUNT(C2:C)=0,"",SORT(UNIQUE(FILTER(E2:E,A2:A<>""))))',
+      '=IF(COUNT(C2:C)=0,"",FILTER({TEXT(W2:W,"mmm d, hh:mm:ss"),X2:X},W2:W<>""))',
+      null,
+    ],
+  ];
+  const page = Array.from({ length: 95 }, () => Array(20).fill(''));
+  const set = (row, col, ...items) => items.forEach((v, i) => (page[row - 1][col - 1 + i] = v));
+  const d = "'Stats Data'!",
+    range = (c) => d + c + '2:' + c,
+    finish = range('C'),
+    bastion = range('Y');
+  set(2, 2, 'Private room statistics');
+  set(2, 9, 'MCSR Ranked');
+  set(3, 2, 'Included completions only. Times show minutes, seconds and milliseconds.');
+  ['Completions', 'Average finish', 'Fastest finish', 'Slowest finish'].forEach((label, i) => {
+    const col = [2, 5, 9, 12][i];
+    set(5, col, label);
+    set(
+      6,
+      col,
+      i === 0
+        ? '=COUNT(' + finish + ')'
+        : '=IF(B6=0,"-",' + ['', 'AVERAGE', 'MIN', 'MAX'][i] + '(' + finish + '))',
+    );
+  });
+  for (const [start, kind, category, group, metric] of [
+    [24, 'Overworld', 'D', 'AG', finish],
+    [41, 'Bastion', 'E', 'AH', bastion],
+  ]) {
+    set(start - 1, 2, kind + ' performance');
+    set(start, 2, kind, 'Runs', 'Average', 'Fastest', 'Slowest');
+    for (let i = 0; i < 12; i++) {
+      const row = start + 1 + i,
+        ref = d + group + (i + 2),
+        criteria = range(category) + ',B' + row + ',' + metric + ',">0"';
+      set(
+        row,
+        2,
+        '=IF(' + ref + '="","",' + ref + ')',
+        '=IF(B' + row + '="","",COUNTIFS(' + criteria + '))',
+        ...['AVERAGEIFS', 'MINIFS', 'MAXIFS'].map(
+          (fn) =>
+            '=IF(B' +
+            row +
+            '="","",IF(C' +
+            row +
+            '=0,"-",' +
+            fn +
+            '(' +
+            metric +
+            ',' +
+            criteria +
+            ')))',
+        ),
+      );
+    }
+  }
+  set(54, 2, 'Bastion entry to Fortress entry. Only runs with both events in that order count.');
+  set(57, 2, 'Average splits');
+  set(58, 2, 'Fortress + Blind', false, 'Eligible runs', '=SUM(' + range('V') + ')');
+  set(
+    59,
+    2,
+    '=IF(E58=0,"No eligible runs. All seven milestones are required.",IF(C58,"Bastion-first runs only","Both routes with all seven milestones"))',
+  );
+  set(60, 2, 'Split', 'Average', 'Share of whole run');
+  const names = ['Overworld', 'Nether', 'Bastion', 'Fortress', 'Blind', 'Stronghold', 'End'];
+  const combined = ['Overworld', 'Nether', 'Bastion', 'Fortress + Blind', 'Stronghold', 'End', ''];
+  for (let i = 0; i < 7; i++) {
+    const r = 61 + i;
+    set(
+      r,
+      2,
+      '=IF(C58,"' + combined[i] + '","' + names[i] + '")',
+      '=IF(B' +
+        r +
+        '="","",IF(E58=0,"-",IF(C58,AVERAGE(' +
+        range('NOPUSTT'[i]) +
+        '),AVERAGE(' +
+        range('NOPQRST'[i]) +
+        '))))',
+      '=IF(B' + r + '="","",IF(E58=0,"-",C' + r + '/$C$69))',
+    );
+  }
+  set(
+    69,
+    2,
+    'Average eligible finish',
+    '=IF(E58=0,"-",AVERAGEIF(' + range('V') + ',1,' + finish + '))',
+    '=IF(E58=0,"-",SUM(D61:D67))',
+  );
+  set(71, 2, 'The average finish here covers only runs used for these splits.');
+  set(76, 2, 'Average finish by seed pairing');
+  set(77, 2, 'Minimum runs', 3, 'Yellow means fewer runs than the minimum.');
+  set(77, 16, '=MIN(P80:T91)', '=MAX(P80:T91)');
+  set(78, 2, 'Green is faster, red is slower. A dash indicates no qualifying data.');
+  set(79, 2, 'Overworld / Bastion');
+  for (let j = 0; j < 5; j++) set(79, 3 + j, '=IF(B' + (42 + j) + '="","",B' + (42 + j) + ')');
+  for (let r = 80; r <= 91; r++) {
+    set(r, 2, '=IF(B' + (r - 55) + '="","",B' + (r - 55) + ')');
+    for (let j = 0; j < 5; j++) {
+      const col = 'CDEFG'[j],
+        args = range('D') + ',$B' + r + ',' + range('E') + ',' + col + '$79';
+      set(
+        r,
+        3 + j,
+        '=IF(OR($B' +
+          r +
+          '="",' +
+          col +
+          '$79=""),"",IF(COUNTIFS(' +
+          args +
+          ')=0,"-",AVERAGEIFS(' +
+          finish +
+          ',' +
+          args +
+          ')))',
+      );
+      set(
+        r,
+        16 + j,
+        '=IF(AND(' +
+          col +
+          r +
+          '<>"",' +
+          col +
+          r +
+          '<>"-",COUNTIFS(' +
+          args +
+          ')>=$C$77),' +
+          col +
+          r +
+          ',"")',
+      );
+    }
+  }
+  set(93, 2, 'All seed pairings');
+  set(94, 2, 'Overworld', 'Bastion', 'Runs', 'Average', 'Fastest', 'Slowest');
+  set(
+    95,
+    2,
+    "=IF(B6=0,\"-\",QUERY({'Stats Data'!D2:D,'Stats Data'!E2:E,'Stats Data'!C2:C},\"select Col1, Col2, count(Col3), avg(Col3), min(Col3), max(Col3) where Col1 is not null and Col3 is not null group by Col1, Col2 order by Col1, Col2 label Col1 '', Col2 '', count(Col3) '', avg(Col3) '', min(Col3) '', max(Col3) ''\",0))",
+  );
+  return { page, data };
+}
+
+function installStatistics_() {
+  const s = tab('Statistics'),
+    d = tab('Stats Data');
+  if (s || d) {
+    requireOk(
+      s &&
+        d &&
+        s.getRange('B2').getValue() === 'Private room statistics' &&
+        d.getRange('A1').getValue() === 'Key',
+      'Statistics or Stats Data belongs to another layout. Rename the conflicting tabs first.',
+    );
+    if (
+      s.getRange('D60').getValue() === 'Share of whole run' &&
+      d.getRange('Y1').getValue() === 'Bastion duration'
+    )
+      return;
+    throw new Error(
+      'Back up the old statistics tabs and rename them before installing this layout.',
+    );
+  }
+  const page = book().insertSheet('Statistics', 1),
+    data = book().insertSheet('Stats Data');
+  const model = statisticsModel_();
+  if (data.getMaxColumns() < 36)
+    data.insertColumnsAfter(data.getMaxColumns(), 36 - data.getMaxColumns());
+  capacity_(data, 5000);
+  page.setHiddenGridlines(true);
+  [22, 180, 127, 159, 108, 108, 108, 20, 108, 108, 108, 108, 108].forEach((w, i) =>
+    page.setColumnWidth(i + 1, w),
+  );
+  page.setRowHeights(1, 170, 25);
+  page.getRange('C58').insertCheckboxes();
+  page
+    .getRange('C77')
+    .setDataValidation(
+      SpreadsheetApp.newDataValidation()
+        .requireFormulaSatisfied('=AND(ISNONTEXT(C77),C77>=1,C77=INT(C77))')
+        .setAllowInvalid(false)
+        .build(),
+    );
+  page.getRange(1, 1, 95, 20).setValues(model.page);
+  data.getRange(1, 1, 2, 36).setValues(model.data.map((row) => row.map((v) => v ?? '')));
+  for (const n of [2, 6, 23, 40, 57, 76, 93]) {
+    page.setRowHeight(n, 36);
+    page
+      .getRange(n, 2, 1, n === 6 ? 12 : 6)
+      .setFontWeight('bold')
+      .setFontSize(n === 2 ? 16 : 12)
+      .setBackground('#e6f2ef');
+  }
+  for (const n of [5, 24, 41, 60, 79, 94])
+    page
+      .getRange(n, 2, 1, n === 5 ? 12 : 6)
+      .setFontWeight('bold')
+      .setBackground('#edf0f2');
+  for (const addr of ['E6', 'I6', 'L6', 'D25:F36', 'D42:F53', 'C61:C69', 'C80:G91', 'E95:G500'])
+    page.getRange(addr).setNumberFormat('[mm]:ss.000');
+  page.getRange('D61:D69').setNumberFormat('0.0%');
+  for (const addr of ['C58', 'C77']) page.getRange(addr).setBackground('#fff2c5');
+  for (const col of [27, 29, 31, 36]) data.getRange(2, col, 4999, 1).setNumberFormat('0.00');
+  page.hideColumns(16, 5);
+  const rule = (formula, color) =>
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(formula)
+      .setBackground(color)
+      .setRanges([page.getRange('C80:G91')])
+      .build();
+  const rules = [rule('=AND(C80<>"",C80<>"-",P80="")', '#ffe35c')];
+  ['#abe0c3', '#d5edda', '#fff1b9', '#ffdbbb', '#f7b9b8'].forEach((color, i) => {
+    const max = i === 4 ? 'P80<=$Q$77' : 'P80<$P$77+($Q$77-$P$77)*' + (i + 1) + '/5';
+    rules.push(
+      rule('=AND(P80<>"",$Q$77>$P$77,P80>=$P$77+($Q$77-$P$77)*' + i + '/5,' + max + ')', color),
+    );
+  });
+  page.setConditionalFormatRules(rules);
+  SpreadsheetApp.flush();
+  for (const [kind, title, r, c, len, height] of [
+    ['LINE', 'Completion history in minutes', 8, 35, 5000, 320],
+    ['BAR', 'Average minutes by Overworld', 23, 26, 13, 360],
+    ['BAR', 'Bastion entry to Fortress entry in minutes', 40, 28, 13, 340],
+    ['BAR', 'Average split duration in minutes', 57, 30, 8, 385],
+    ['PIE', 'Share of average completion time', 76, 30, 8, 380],
+  ]) {
+    const pie = kind === 'PIE';
+    const chart = page
+      .newChart()
+      .setChartType(Charts.ChartType[kind])
+      .setPosition(r, r === 8 ? 2 : 9, 0, 0)
+      .setOption('title', title)
+      .setOption('width', r === 8 ? 1310 : 532)
+      .setOption('height', height)
+      .setOption('legend', { position: pie ? 'right' : 'none' })
+      .setNumHeaders(pie ? 0 : 1);
+    if (pie)
+      chart
+        .addRange(data.getRange('AD2:AD8'))
+        .addRange(data.getRange('AF2:AF8'))
+        .setOption('pieHole', 0.54);
+    else
+      chart
+        .addRange(data.getRange(1, c, len, 2))
+        .setOption('colors', ['#177366'])
+        .setOption('pointSize', 5);
+    page.insertChart(chart.build());
+  }
+  data.hideSheet();
+  tab('Dashboard').activate();
 }

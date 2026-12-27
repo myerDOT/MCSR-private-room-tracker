@@ -87,6 +87,15 @@ function installHarness() {
   const chain = {};
   for (const name of [
     'addItem',
+    'requireFormulaSatisfied',
+    'whenFormulaSatisfied',
+    'setBackground',
+    'setRanges',
+    'setChartType',
+    'setOption',
+    'setNumHeaders',
+    'setPosition',
+    'addRange',
     'addSeparator',
     'addToUi',
     'requireValueInList',
@@ -102,6 +111,13 @@ function installHarness() {
   };
   ctx.SpreadsheetApp.getActiveSpreadsheet = () => workbook;
   ctx.SpreadsheetApp.getUi = () => ({ createMenu: () => chain });
+  ctx.Charts = { ChartType: { BAR: 'BAR', PIE: 'PIE', LINE: 'LINE' } };
+  ctx.SpreadsheetApp.newConditionalFormatRule = () => chain;
+  Sheet.prototype.newChart = () => chain;
+  Sheet.prototype.getMaxColumns = () => 36;
+  Sheet.prototype.insertChart = function () {
+    this.chartCount = (this.chartCount || 0) + 1;
+  };
   ctx.SpreadsheetApp.newDataValidation = () => chain;
   ctx.Utilities.newBlob = ctx.Utilities.base64Decode = (x) => x;
   Sheet.prototype.setName = function (n) {
@@ -110,6 +126,8 @@ function installHarness() {
   };
   for (const name of [
     'hideSheet',
+    'hideColumns',
+    'setConditionalFormatRules',
     'setColumnWidths',
     'setColumnWidth',
     'setRowHeight',
@@ -126,6 +144,7 @@ function installHarness() {
       'setNumberFormat',
       'setBackground',
       'setFontSize',
+      'insertCheckboxes',
       'setFontWeight',
       'setWrap',
       'setVerticalAlignment',
